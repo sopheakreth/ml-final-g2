@@ -1,18 +1,20 @@
 # Cambodia Crop Yield Prediction
 
-A machine learning project that predicts crop yield in Cambodia using historical FAOSTAT crop production data. The pipeline covers data preprocessing, feature engineering, model training, and evaluation to build a predictive model for crop yield.
+A machine learning project that predicts crop yield in Cambodia using historical FAOSTAT crop production data. The pipeline covers data preprocessing, feature engineering, and Linear Regression model training and evaluation.
 
 ## Dataset
 
 - **Source:** FAOSTAT — Crops and Livestock Products (Cambodia)
-- **File:** [`FAOSTAT_data_en_7-11-2026.csv`](FAOSTAT_data_en_7-11-2026.csv)
+- **File:** [`FAOSTAT_data_en_7-12-2026.csv`](FAOSTAT_data_en_7-12-2026.csv)
 - **Target variable:** Yield (kg/ha)
-- **Key columns:** `Area`, `Element` (Yield/Production/Area harvested), `Item` (crop type), `Year`, `Unit`, `Value`
+- **Key columns:** `Area`, `Element` (Yield), `Item` (crop type), `Year`, `Unit`, `Value`
+
+> Note: this dataset only contains Yield records (no Production), so the model relies purely on each crop's own yield history — see [Approach](#approach).
 
 ## Requirements
 
 - Python 3.x
-- pandas, numpy, scikit-learn, matplotlib, seaborn
+- pandas, scikit-learn, matplotlib, seaborn, joblib, streamlit
 
 Install dependencies:
 
@@ -22,11 +24,11 @@ pip install -r requirements.txt
 
 ## Approach
 
-1. **Data preprocessing** — pivot raw rows into one record per (crop, year) with `Yield`/`Production` columns, drop incomplete records
-2. **Feature engineering** — add previous-year yield/production as lag features to capture year-over-year trend, one-hot encode crop type, scale features
-3. **Modeling** — train and compare Linear Regression, Random Forest, and Gradient Boosting models, using a time-based split (train on years before 2015, test on 2015 onward)
-4. **Evaluation** — compare models using MAE, MSE, and R², and plot actual vs. predicted yield
-5. **(Optional) Deployment** — serve the trained model via Flask or Streamlit
+1. **Data preprocessing** — pivot raw rows into one record per (crop, year) with a `Yield` column, drop incomplete records
+2. **Feature engineering** — add the previous two years' yield (`Yield_prev`, `Yield_prev2`) as lag features to capture each crop's own trend, one-hot encode crop type, scale features
+3. **Modeling** — train a Linear Regression model, using a time-based split (train on years before 2015, test on 2015 onward), and persist it (`model.joblib`)
+4. **Evaluation** — evaluate the model using MAE, MSE, and R², and plot actual vs. predicted yield
+5. **Deployment** — a Streamlit demo (`app.py`) serves the trained model; its crop dropdown is populated from a SQLite database (`crop_yield.db`) rather than the raw CSV
 
 ## Usage
 
@@ -35,23 +37,73 @@ pip install -r requirements.txt
 python main.py
 ```
 
-This prints evaluation metrics for each model and saves an actual-vs-predicted scatter plot to `predictions.png`.
+This prints evaluation metrics, saves an actual-vs-predicted scatter plot to `predictions.png`, and persists the trained model to `model.joblib`.
+
+To generate the exploratory data analysis charts:
+
+```bash
+python eda.py
+```
+
+This saves charts to the `eda/` folder (see [Exploratory Data Analysis](#exploratory-data-analysis) below).
+
+## Streamlit Demo
+
+A small Streamlit app (`app.py`) lets you interactively predict crop yield using the trained model. The crop dropdown is populated from a SQLite database, not hardcoded.
+
+```bash
+python db.py       # builds crop_yield.db from the CSV (one-time, or whenever the CSV changes)
+python main.py      # trains the model and saves model.joblib (skip if already trained)
+streamlit run app.py
+```
+
+Then open the URL Streamlit prints (defaults to http://localhost:8501).
+
+**Form fields:**
+- **Crop** — dropdown, loaded via `SELECT DISTINCT Item FROM crop_yield` against `crop_yield.db`
+- **Previous year's yield (kg/ha)**, **Yield two years ago (kg/ha)** — entered manually
+
+This is a genuine forecast: it predicts a crop's next yield purely from its own recent yield history and type, with no current-year production figure required.
+
+## Exploratory Data Analysis
+
+**Yield over time for the top 5 crops by average yield** — Sugar cane yield is far more volatile than other crops, with a sharp spike around 1967 and a steady decline through the 1990s before recovering.
+
+![Yield trends](eda/yield_trends.png)
+
+**Distribution of yield across all crop-year records** — heavily right-skewed: most crop-year records sit under 15,000 kg/ha, with a long tail of high-yield outliers (mainly sugar cane).
+
+![Yield distribution](eda/yield_distribution.png)
+
+**Top 10 crops by average yield** — sugar cane's average yield is roughly 3x the next highest crop (cassava).
+
+![Top crops by yield](eda/top_crops_by_yield.png)
+
+**Correlation between year, yield, and its own lags** — yield is very strongly correlated with its own previous two years (0.97–0.98), which is exactly why the lag-based Linear Regression model works so well; correlation with year alone is near zero.
+
+![Correlation heatmap](eda/correlation_heatmap.png)
 
 ## Project Structure
 
 ```
-├── FAOSTAT_data_en_7-11-2026.csv   # Raw dataset
+├── FAOSTAT_data_en_7-12-2026.csv   # Raw dataset
 ├── main.py                          # Data pipeline, model training & evaluation
+├── eda.py                           # Exploratory data analysis charts
+├── eda/                              # Generated EDA charts
 ├── predictions.png                  # Actual vs. predicted yield plot (generated by main.py)
+├── db.py                            # Builds crop_yield.db (SQLite) from the CSV
+├── crop_yield.db                    # Generated SQLite database (used by app.py)
+├── app.py                           # Streamlit demo
+├── model.joblib                     # Generated trained model + scaler (used by app.py)
 ├── requirements.txt
 └── README.md
 ```
 
-> Structure will expand (e.g. `src/`, `notebooks/`) if the project grows beyond a single script.
+> Structure may expand further (e.g. `src/`, `notebooks/`) as the project grows.
 
 ## Status
 
-Pipeline implemented and working end-to-end: data loading, feature engineering, model training, and evaluation.
+Pipeline implemented and working end-to-end: data loading, feature engineering, model training, evaluation, and an interactive Streamlit demo backed by a SQLite database.
 
 ## Results
 
@@ -59,8 +111,6 @@ Time-based split (train on years before 2015, test on 2015 onward):
 
 | Model | MAE | MSE | R² |
 |---|---|---|---|
-| Linear Regression | 229.46 | 296,077 | 0.994 |
-| Random Forest | 415.37 | 1,676,048 | 0.967 |
-| Gradient Boosting | 612.02 | 3,852,056 | 0.925 |
+| Linear Regression | 199.68 | 290,532 | 0.994 |
 
-Linear Regression currently performs best, likely because the previous-year yield/production lag features capture most of the year-over-year trend linearly.
+Linear Regression performs strongly here because yield for a given crop is highly persistent year-to-year (0.97–0.98 correlation with its own recent history, see [Exploratory Data Analysis](#exploratory-data-analysis)) — the previous two years' yield values carry most of the predictive signal.
