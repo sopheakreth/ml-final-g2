@@ -7,6 +7,10 @@ raw CSV directly.
 
 import os
 
+# Works around a known macOS crash (duplicate OpenMP runtime) that can
+# segfault Streamlit when it loads numpy/scikit-learn in its script thread.
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+
 import joblib
 import pandas as pd
 import streamlit as st

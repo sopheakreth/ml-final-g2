@@ -65,6 +65,15 @@ Then open the URL Streamlit prints (defaults to http://localhost:8501).
 
 This is a genuine forecast: it predicts a crop's next yield purely from its own recent yield history and type, with no current-year production figure required.
 
+## Command-Line Prediction (no server required)
+
+If you can't or don't want to run Streamlit, `predict.py` gives the same prediction directly from the terminal — no server, no browser:
+
+```bash
+python predict.py                      # lists all valid crop names
+python predict.py --crop "Cassava, fresh" --yield-prev 12000 --yield-prev2 11500
+```
+
 ## Exploratory Data Analysis
 
 **Yield over time for the top 5 crops by average yield** — Sugar cane yield is far more volatile than other crops, with a sharp spike around 1967 and a steady decline through the 1990s before recovering.
@@ -94,7 +103,8 @@ This is a genuine forecast: it predicts a crop's next yield purely from its own 
 ├── db.py                            # Builds crop_yield.db (SQLite) from the CSV
 ├── crop_yield.db                    # Generated SQLite database (used by app.py)
 ├── app.py                           # Streamlit demo
-├── model.joblib                     # Generated trained model + scaler (used by app.py)
+├── predict.py                       # Command-line prediction (no server required)
+├── model.joblib                     # Generated trained model + scaler (used by app.py, predict.py)
 ├── requirements.txt
 └── README.md
 ```

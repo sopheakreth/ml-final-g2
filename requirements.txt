@@ -5,3 +5,4 @@ matplotlib
 seaborn
 joblib
 streamlit
+pyarrow==18.1.0
